@@ -6,7 +6,14 @@ type CommonConfig struct {
 	TrafficLogFile   string `help:"Traffic log file" env:"LLM_REDACTOR_TRAFFIC_LOG_FILE" default:"traffic.jsonl"`
 	DetectionLogFile string `help:"Detection log file" env:"LLM_REDACTOR_DETECTION_LOG_FILE" default:"detections.jsonl"`
 	RedactorRules    string `help:"Redactor rules file (TOML or JSON)" env:"LLM_REDACTOR_REDACTOR_RULES" default:"~/.gitleaks.toml"`
-	Version          bool   `help:"Show version information" short:"v"`
+	// If true, spool each full streaming response (SSE, NDJSON, etc.): origin bytes
+	// to stream-debug/<id>.upstream.raw, client bytes after unredact to
+	// stream-debug/<id>.raw, and index lines in stream-debug.jsonl.
+	DebugStream bool   `help:"Log streaming responses under stream-debug/ (origin .upstream.raw + client .raw) (off by default)" env:"LLM_REDACTOR_DEBUG_STREAM" name:"debug-stream"`
+	// Capture, when set, appends one JSON line per outbound (client→upstream)
+	// request to the given file: {ts, method, url, body, body_raw?}. Off by default.
+	Capture string `help:"Append one JSON line per outbound request to this file (full request capture; off by default)" env:"LLM_REDACTOR_CAPTURE" name:"capture" placeholder:"<file.jsonl>"`
+	Version       bool   `help:"Show version information" short:"v"`
 }
 
 type ExecCLI struct {

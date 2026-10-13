@@ -27,7 +27,7 @@ func TestContextKeys(t *testing.T) {
 }
 
 func TestNew(t *testing.T) {
-	p, closeRelay := New(nil, zerolog.Nop(), zerolog.Nop(), zerolog.Nop(), "/tmp")
+	p, closeRelay := New(nil, zerolog.Nop(), zerolog.Nop(), zerolog.Nop(), "/tmp", false, "")
 	if p == nil {
 		t.Fatal("Expected proxy, got nil")
 	}
@@ -51,6 +51,14 @@ func (f *chunkRedactor) RedactWebSocket(ctx context.Context, messageType websock
 	return data, false, nil
 }
 
+func (f *chunkRedactor) UnredactResponse(body []byte) ([]byte, bool, error) {
+	return body, false, nil
+}
+
+func (f *chunkRedactor) WrapStreamUnredactor(body io.ReadCloser) io.ReadCloser {
+	return body
+}
+
 func TestRedactRequestBody_RedactsChunkedBodies(t *testing.T) {
 	rdr := &chunkRedactor{changed: true}
 
@@ -58,10 +66,16 @@ func TestRedactRequestBody_RedactsChunkedBodies(t *testing.T) {
 	req, _ := http.NewRequest(http.MethodPost, "http://example.com", body)
 	req.ContentLength = -1
 
-	_ = redactRequestBody(rdr, "req-1", req)
+	sent, raw := redactRequestBody(rdr, "req-1", req)
 
 	if string(rdr.lastIn) != `{"secret":"123"}` {
 		t.Fatalf("unexpected redactor input: %s", string(rdr.lastIn))
+	}
+	if string(sent) != `{"redacted":true}` {
+		t.Fatalf("unexpected sent body: %s", string(sent))
+	}
+	if string(raw) != `{"secret":"123"}` {
+		t.Fatalf("unexpected raw body: %s", string(raw))
 	}
 	if req.ContentLength != int64(len(`{"redacted":true}`)) {
 		t.Fatalf("expected content length updated, got %d", req.ContentLength)
